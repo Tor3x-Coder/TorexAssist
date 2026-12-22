@@ -32,6 +32,9 @@ import config
 # ------------------------------------------------------------
 is_speaking = False
 
+# Goes up every time something is said.
+times_spoken = 0
+
 
 # Try to connect to the Windows voice engine.
 # If pywin32 is not installed we keep engine = None and the app
@@ -149,7 +152,8 @@ def _speak_worker():
 #                 going. Rarely needed.
 # ------------------------------------------------------------
 def say(text, wait=True):
-    global _worker_started
+    global _worker_started, times_spoken
+    times_spoken += 1
 
     # Always show what it said in the console too. Helps with debugging.
     print(config.APP_NAME + ": " + str(text))

@@ -18,6 +18,9 @@ for name in ("psutil", "requests"):
 import tempfile
 
 import commands
+import dictation
+import main
+import speaker
 import ctypes
 import file_finder
 import typer
@@ -104,6 +107,34 @@ class Typing(unittest.TestCase):
             self.assertEqual(ctypes.sizeof(typer._Input), 40)
         self.assertEqual(typer.key_codes("a\nb"), [97, 32, 98])
         self.assertEqual(len(typer.key_codes("\U0001F600")), 2)
+
+class Dictation(unittest.TestCase):
+    def run_it(self, heard, windows=None):
+        sent = []
+        replies = iter(heard)
+        front = iter(windows or [1] * 20)
+        with mock.patch.object(winkeys, "target_window", return_value=1), \
+             mock.patch.object(winkeys, "front_window", side_effect=lambda: next(front)), \
+             mock.patch.object(typer, "send", side_effect=lambda t: sent.append(t) or True), \
+             mock.patch.object(speaker, "say"):
+            dictation.run(lambda timeout: next(replies), lambda: None)
+        return sent
+
+    def test_stop_words(self):
+        self.assertEqual(self.run_it(["shut down", "see you stop typing"]),
+                         ["shut down ", "see you "])
+        self.assertEqual(self.run_it(["Stop typing."]), [])
+
+    def test_stops_when_quiet_or_window_changes(self):
+        self.assertEqual(self.run_it(["hi", "", ""]), ["hi "])
+        self.assertEqual(self.run_it(["one", "two"], windows=[1, 2]), ["one "])
+
+    def test_started_from_main(self):
+        with mock.patch.object(dictation, "run") as run, \
+             mock.patch.object(main.brain, "ask") as ask:
+            self.assertTrue(main.handle("Type what I say."))
+            run.assert_called_once()
+            ask.assert_not_called()
 
 
 if __name__ == "__main__":

@@ -674,7 +674,7 @@ def list_commands():
             "what is the weather, what am i looking at, read my clipboard, "
             "mute, volume up, volume down, "
             "take a screenshot, close chrome, minimise everything, brief me, "
-            "find a blood strike file, type, plus your words, "
+            "find a blood strike file, type, plus your words, type what I say, "
             "pause the music, next song, "
             "remind me to check the oven in fifteen minutes, "
             "remember that my car plate is abc one two three, "

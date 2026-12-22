@@ -38,6 +38,7 @@ import time
 import config
 import brain
 import commands
+import dictation
 import ears
 import internet
 import keyboard_input
@@ -177,6 +178,12 @@ def handle(heard_text):
             speaker.say("Alright " + config.USER_NAME + ", I am going offline. See you soon.")
             return False
     _exit_warned_at = None
+
+    # "Type what I say" takes over the mic until you say "stop typing".
+    if re.fullmatch(r"type what i say|start (?:typing|dictation)|take (?:a )?dictation",
+                    commands.clean_text(heard_text)):
+        dictation.run(ears.listen_for_command, listening_beep)
+        return True
 
     # 2. Is it a PC command? Check this FIRST, always.
     #    Commands never go to the AI. They are instant and they work
