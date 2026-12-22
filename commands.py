@@ -674,7 +674,7 @@ def list_commands():
             "what is the weather, what am i looking at, read my clipboard, "
             "mute, volume up, volume down, "
             "take a screenshot, close chrome, minimise everything, brief me, "
-            "find a blood strike file, "
+            "find a blood strike file, type, plus your words, "
             "pause the music, next song, "
             "remind me to check the oven in fifteen minutes, "
             "remember that my car plate is abc one two three, "
@@ -864,6 +864,13 @@ def find_files(query):
             ". Should I open that folder? Say yes or no.")
 
 
+# "type see you tomorrow". Read from your ORIGINAL words so capital
+# letters and punctuation are kept.
+_TYPE_PATTERN = re.compile(
+    r"\s*(?:(?:hey buddy|please|okay|can you|could you)[,\s]+)*type[:,]?\s+(.+?)\s*",
+    re.IGNORECASE | re.DOTALL)
+
+
 # ============================================================
 #  THE ROUTER  -  reads what you said and picks the right action
 # ============================================================
@@ -908,6 +915,13 @@ def try_command(text):
     reply = try_pc_control(words)
     if reply is not None:
         return True, reply
+
+    # ---- Type for you (first, so the text is never read as a command) ----
+    match = _TYPE_PATTERN.fullmatch(text)
+    if match:
+        import speaker
+        import typer
+        return True, typer.type_for_user(match.group(1), speaker.say)
 
     # ---- Help ----
     if said_exactly(words, r"help(?: me)?|what can you do|list commands|what are your commands"):

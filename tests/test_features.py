@@ -18,7 +18,9 @@ for name in ("psutil", "requests"):
 import tempfile
 
 import commands
+import ctypes
 import file_finder
+import typer
 import power_watch
 import winkeys
 
@@ -90,4 +92,19 @@ class Files(unittest.TestCase):
             show.assert_not_called()
             self.assertEqual(commands.try_command("yes"), (True, "opened"))
 
+class Typing(unittest.TestCase):
+    def test_type_command(self):
+        with mock.patch.object(typer, "type_for_user", side_effect=lambda t, s: t):
+            self.assertEqual(say("Type See you at 5, Ada."), (True, "See you at 5, Ada."))
+            self.assertEqual(say("can you type shut down"), (True, "shut down"))
+        self.assertFalse(say("what type of dog is that")[0])
+
+    def test_windows_shapes(self):
+        if ctypes.sizeof(ctypes.c_void_p) == 8:
+            self.assertEqual(ctypes.sizeof(typer._Input), 40)
+        self.assertEqual(typer.key_codes("a\nb"), [97, 32, 98])
+        self.assertEqual(len(typer.key_codes("\U0001F600")), 2)
+
+
+if __name__ == "__main__":
     unittest.main()
