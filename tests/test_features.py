@@ -15,7 +15,10 @@ for name in ("psutil", "requests"):
         sys.modules[name] = types.ModuleType(name)
         sys.modules[name].Process = sys.modules[name].sensors_battery = None
 
+import tempfile
+
 import commands
+import file_finder
 import power_watch
 import winkeys
 
@@ -62,5 +65,29 @@ class Easy(unittest.TestCase):
         self.assertFalse(winkeys._matches("chrome", "chrome tips.txt - Notepad", "notepad"))
 
 
-if __name__ == "__main__":
+class Files(unittest.TestCase):
+    def test_find(self):
+        with tempfile.TemporaryDirectory() as top:
+            os.makedirs(os.path.join(top, "Games", "Blood Strike"))
+            os.makedirs(os.path.join(top, "AppData"))
+            open(os.path.join(top, "Games", "bloodstrike_setup.exe"), "w").close()
+            open(os.path.join(top, "AppData", "bloodstrike.log"), "w").close()
+            found, complete = file_finder.find("blood strike", [top])
+            self.assertTrue(complete)
+            self.assertEqual(sorted(os.path.basename(p) for p in found),
+                             ["Blood Strike", "bloodstrike_setup.exe"])
+
+    def test_commands(self):
+        with mock.patch.object(commands, "find_files", side_effect=lambda q: q):
+            self.assertEqual(say("Can you find a bloodstrike file for me?"), (True, "bloodstrike"))
+            self.assertEqual(say("find a file called budget"), (True, "budget"))
+        self.assertFalse(say("find me a good recipe")[0])
+
+    def test_nothing_opens_without_yes(self):
+        with mock.patch.object(file_finder, "find", return_value=(["/a/x.txt"], True)), \
+             mock.patch.object(file_finder, "show_in_explorer", return_value="opened") as show:
+            self.assertIn("Say yes or no", say("find x file")[1])
+            show.assert_not_called()
+            self.assertEqual(commands.try_command("yes"), (True, "opened"))
+
     unittest.main()

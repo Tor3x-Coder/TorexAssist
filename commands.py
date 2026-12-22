@@ -674,6 +674,7 @@ def list_commands():
             "what is the weather, what am i looking at, read my clipboard, "
             "mute, volume up, volume down, "
             "take a screenshot, close chrome, minimise everything, brief me, "
+            "find a blood strike file, "
             "pause the music, next song, "
             "remind me to check the oven in fifteen minutes, "
             "remember that my car plate is abc one two three, "
@@ -831,6 +832,39 @@ def try_pc_control(words):
 
 
 # ============================================================
+#  FINDING FILES
+# ============================================================
+
+_FIND_PATTERNS = (
+    # "find a file called budget"
+    r"(?:find|search for|look for|locate)(?: me)?(?: a| the| my)? (?:file|folder) (?:called|named) (.+?)(?: for me)?",
+    # "find a blood strike file for me"
+    r"(?:find|search for|look for|locate)(?: me)?(?: a| an| the| my)? (.+?) (?:files?|folders?)(?: for me)?",
+)
+
+
+def find_files(query):
+    global pending_action
+    import file_finder
+    print("[files] Searching for '" + query + "'. This can take 20 seconds...")
+    results, complete = file_finder.find(query)
+    if not results:
+        note = "" if complete else " I stopped before checking everywhere."
+        return "I did not find anything called " + query + "." + note
+
+    # Shortest names first: they are usually the main thing.
+    results.sort(key=lambda path: len(os.path.basename(path)))
+    for path in results[:5]:
+        print("[files] " + path)
+    best = results[0]
+    pending_action = lambda: file_finder.show_in_explorer(best)
+    count = str(len(results)) if complete else "at least " + str(len(results))
+    return ("I found " + count + ". The closest is " + os.path.basename(best) +
+            ", in " + os.path.basename(os.path.dirname(best)) +
+            ". Should I open that folder? Say yes or no.")
+
+
+# ============================================================
 #  THE ROUTER  -  reads what you said and picks the right action
 # ============================================================
 #  It goes top to bottom and uses the FIRST match.
@@ -863,6 +897,12 @@ def try_command(text):
 
     if not words:
         return False, ""
+
+    # ---- Find a file (before "search for", which means Google) ----
+    for pattern in _FIND_PATTERNS:
+        match = re.fullmatch(pattern, words)
+        if match:
+            return True, find_files(match.group(1))
 
     # ---- Screenshots, windows, morning welcome ----
     reply = try_pc_control(words)

@@ -47,6 +47,7 @@ import queue
 import time
 
 import config
+import keyboard_input
 
 
 # ============================================================
@@ -318,12 +319,15 @@ def grab_audio():
 def wait_for_wake_word():
     """
     Sits here until it hears the wake word or an instant command.
-    Returns the phrase it heard.
+    Returns the phrase it heard, or None if you typed something.
     """
     wake_recognizer.Reset()
 
     while True:
         wait_until_quiet()
+
+        if keyboard_input.waiting():
+            return None
 
         audio = grab_audio()
 

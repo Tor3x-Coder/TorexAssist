@@ -40,6 +40,7 @@ import brain
 import commands
 import ears
 import internet
+import keyboard_input
 import power_watch
 import speaker
 
@@ -310,13 +311,21 @@ def main():
               str(config.FOLLOW_UP_WINDOW) +
               " seconds, so you can just keep talking.")
     print("Say 'what can you do' for the command list.")
+    print("You can also TYPE here and press Enter.")
     print("Say 'exit' or press Ctrl+C to quit.\n")
+    keyboard_input.start()
 
     # ---- Step 6: the forever loop ----
     while True:
         try:
             # Wait here until the wake word is heard.
             phrase = ears.wait_for_wake_word()
+
+            if phrase is None:          # you typed instead of talking
+                if not handle(keyboard_input.typed.get()):
+                    break
+                continue
+
             print("\n>>> Heard: " + phrase)
 
             # Case A: it was an instant command ("check battery"),
