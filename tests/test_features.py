@@ -17,6 +17,7 @@ for name in ("psutil", "requests"):
 
 import tempfile
 
+import clicker
 import commands
 import dictation
 import main
@@ -87,6 +88,7 @@ class Files(unittest.TestCase):
             self.assertEqual(say("Can you find a bloodstrike file for me?"), (True, "bloodstrike"))
             self.assertEqual(say("find a file called budget"), (True, "budget"))
         self.assertFalse(say("find me a good recipe")[0])
+        self.assertFalse(say("find my files")[0])
 
     def test_nothing_opens_without_yes(self):
         with mock.patch.object(file_finder, "find", return_value=(["/a/x.txt"], True)), \
@@ -135,6 +137,44 @@ class Dictation(unittest.TestCase):
             self.assertTrue(main.handle("Type what I say."))
             run.assert_called_once()
             ask.assert_not_called()
+
+class Clicking(unittest.TestCase):
+    def controls(self, *names):
+        return [(n, mock.Mock()) for n in names]
+
+    def click(self, said, controls, windows=(1, 1)):
+        fronts = iter(windows)
+        with mock.patch.object(clicker, "_controls", return_value=controls), \
+             mock.patch.object(winkeys, "target_window", side_effect=lambda s: next(fronts)):
+            first = say(said)[1]
+            second = commands.try_command("yes")[1] if commands.pending_action else None
+        return first, second
+
+    def test_safe_click(self):
+        items = self.controls("&Save (Ctrl+S)", "Unsaved files")
+        self.assertIn("Clicked", self.click("click the save button", items)[0])
+        items[0][1].click_input.assert_called_once()
+        items[1][1].click_input.assert_not_called()
+
+    def test_two_matches_means_no_click(self):
+        items = self.controls("Play", "Play")
+        self.assertIn("did not click", self.click("click play", items)[0])
+        items[0][1].click_input.assert_not_called()
+
+    def test_risky_asks_first(self):
+        items = self.controls("Send")
+        with mock.patch.object(clicker, "_controls", return_value=items), \
+             mock.patch.object(winkeys, "target_window", return_value=1):
+            self.assertIn("yes or no", say("click send")[1])
+            commands.try_command("no")
+        items[0][1].click_input.assert_not_called()
+        self.assertEqual(self.click("click send", items)[1], "Clicked Send.")
+        items[0][1].click_input.assert_called_once()
+
+    def test_window_changed_before_yes(self):
+        items = self.controls("Delete")
+        self.assertIn("did not click", self.click("click delete", items, (1, 2))[1])
+        items[0][1].click_input.assert_not_called()
 
 
 if __name__ == "__main__":

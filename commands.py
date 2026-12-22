@@ -675,6 +675,7 @@ def list_commands():
             "mute, volume up, volume down, "
             "take a screenshot, close chrome, minimise everything, brief me, "
             "find a blood strike file, type, plus your words, type what I say, "
+            "click, plus a button name, "
             "pause the music, next song, "
             "remind me to check the oven in fifteen minutes, "
             "remember that my car plate is abc one two three, "
@@ -846,7 +847,8 @@ _FIND_PATTERNS = (
 def find_files(query):
     global pending_action
     import file_finder
-    print("[files] Searching for '" + query + "'. This can take 20 seconds...")
+    import speaker
+    speaker.say("Searching for " + query + ". Give me a moment.")
     results, complete = file_finder.find(query)
     if not results:
         note = "" if complete else " I stopped before checking everywhere."
@@ -869,6 +871,32 @@ def find_files(query):
 _TYPE_PATTERN = re.compile(
     r"\s*(?:(?:hey buddy|please|okay|can you|could you)[,\s]+)*type[:,]?\s+(.+?)\s*",
     re.IGNORECASE | re.DOTALL)
+
+
+# ============================================================
+#  CLICKING
+# ============================================================
+
+def click_on(target):
+    global pending_action
+    import clicker
+    import speaker
+    window = winkeys_target(speaker.say)
+    if window is None:
+        return "I did not find a window to click in."
+    reply, needs_yes = clicker.click(target, window)
+    if needs_yes is not None:
+        def confirmed():
+            if winkeys_target(speaker.say) != window:
+                return "You changed windows, so I did not click."
+            return clicker.click(target, window, confirmed_name=needs_yes)[0]
+        pending_action = confirmed
+    return reply
+
+
+def winkeys_target(say):
+    import winkeys
+    return winkeys.target_window(say)
 
 
 # ============================================================
@@ -905,10 +933,15 @@ def try_command(text):
     if not words:
         return False, ""
 
+    # ---- Click something by its name ----
+    match = re.fullmatch(r"click(?: on)?(?: the| that)? (.+?)(?: button| link| tab)?(?: for me)?", words)
+    if match:
+        return True, click_on(match.group(1))
+
     # ---- Find a file (before "search for", which means Google) ----
     for pattern in _FIND_PATTERNS:
         match = re.fullmatch(pattern, words)
-        if match:
+        if match and match.group(1) not in ("a", "my", "the", "some", "this", "that"):
             return True, find_files(match.group(1))
 
     # ---- Screenshots, windows, morning welcome ----

@@ -45,16 +45,16 @@ Based on what their own pages say (we have not tried them):
 | Coding tools, background agents | Yes | No |
 | Many languages | Yes | English only |
 
-## Chosen to add (not built yet)
-- [ ] "Light has gone": speak up when the charger stops getting power, or battery is low
-- [ ] Morning welcome: time, weather, battery, reminders
-- [ ] Type to it when the mic struggles
-- [ ] "Type what I say" into any app
-- [ ] Close windows ("close Chrome")
-- [ ] Click for you
-- [ ] Type for you
-- [ ] Take a screenshot
-- [ ] Find a file ("can you find a Blood Strike file for me")
+## Built, waiting for a test on the PC
+- [x] "Light has gone": speak up when the charger stops getting power, or battery is low
+- [x] Morning welcome: time, weather, battery, reminders
+- [x] Type to it when the mic struggles
+- [x] "Type what I say" into any app
+- [x] Close windows ("close Chrome")
+- [x] Click for you
+- [x] Type for you
+- [x] Take a screenshot
+- [x] Find a file ("can you find a Blood Strike file for me")
 
 ## Left for later
 - Converting files

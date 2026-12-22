@@ -242,6 +242,22 @@ blender = C:\Program Files\Blender Foundation\Blender 4.2\blender.exe
 my notes = notepad C:\Users\You\notes.txt
 ```
 
+### Newer features (not yet tried on a real Windows PC)
+
+| Say this | What happens |
+|---|---|
+| "take a screenshot" | Saved in Pictures, Screenshots |
+| "close chrome" / "close this window" | Like clicking the X |
+| "minimise everything" | Shows the desktop |
+| "good morning" / "brief me" | Time, battery, weather, timers |
+| "find a blood strike file" | Searches names, **asks** before opening the folder |
+| "type see you tomorrow" | Types it. Never presses Enter |
+| "type what I say" ... "stop typing" | Dictation |
+| "click save" | Clicks by name. **Asks first** for send, delete, buy |
+
+It also speaks up when the light goes or the battery is low, and you can
+type commands in its window. Clicking does not work inside games.
+
 ### The follow-up window — just keep talking
 
 After the assistant answers, it **keeps listening for about 8 seconds**

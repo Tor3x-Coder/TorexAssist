@@ -22,6 +22,9 @@ pywin32
 # INTERNET - used for Gemini, Ollama, the weather and the online check
 requests
 
+# CLICKING FOR YOU - finds buttons by their name
+pywinauto
+
 # LAPTOP INFO - battery level, memory, CPU
 psutil
 
