@@ -39,6 +39,7 @@
 # ============================================================
 
 import array
+import collections
 import json
 import math
 import os
@@ -445,6 +446,14 @@ def listen_for_command(timeout=None):
 
 _whisper_model = None
 
+# Words Whisper should expect. Shut down, restart and forget are left
+# out ON PURPOSE: Whisper can sometimes "hear" its hint in noise.
+WHISPER_HINT = (
+    "Voice assistant commands: open Chrome, Visual Studio Code, Notepad, "
+    "Calculator, File Explorer, WhatsApp, Spotify, YouTube. Check battery, "
+    "volume up, volume down, what is the weather, set a timer."
+)
+
 
 def _get_whisper_model():
     """Load Whisper once, keep it warm for the rest of the session."""
@@ -471,6 +480,9 @@ def _listen_with_whisper(timeout):
     drain_queue()
 
     chunks = []
+    # The last 2 quiet chunks (half a second), so the soft start of
+    # your first word is not lost.
+    before_speech = collections.deque(maxlen=2)
     heard_any = False
     started_at = time.time()
     last_sound_at = time.time()
@@ -483,8 +495,12 @@ def _listen_with_whisper(timeout):
         audio = grab_audio()
 
         if loudness(audio) >= config.ENERGY_THRESHOLD:
+            if not heard_any:
+                chunks.extend(before_speech)
             heard_any = True
             last_sound_at = time.time()
+        elif not heard_any:
+            before_speech.append(audio)
 
         if heard_any:
             chunks.append(audio)
@@ -505,7 +521,8 @@ def _listen_with_whisper(timeout):
 
     model = _get_whisper_model()
     segments, _info = model.transcribe(
-        samples, language="en", vad_filter=True)
+        samples, language="en", vad_filter=True,
+        initial_prompt=WHISPER_HINT)
     text = " ".join(segment.text for segment in segments).strip()
 
     if text:

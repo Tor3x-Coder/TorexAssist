@@ -46,8 +46,8 @@ import speaker
 # ------------------------------------------------------------
 #  Words that mean "goodbye, shut yourself down".
 #  These close THE ASSISTANT (not the machine). Matched with word
-#  boundaries so a sentence that merely CONTAINS one of these words
-#  is less likely to hang up on you by accident.
+#  ONLY when the phrase is the whole sentence, so "how do I quit
+#  smoking" does not hang up on you.
 # ------------------------------------------------------------
 EXIT_WORDS = [
     # plain and simple
@@ -64,8 +64,11 @@ EXIT_WORDS = [
     "goodbye buddy",
     "bye buddy",
     "see you later",
+    "goodbye",
     # "done with you" style
     "done with you",
+    "i am done with you",
+    "i'm done with you",
     "we are done",
     "that is all for now",
     "that's all for now",
@@ -77,10 +80,6 @@ EXIT_WORDS = [
     "you can go offline",
     "you can go now",
     "stop listening",
-]
-
-EXIT_PATTERNS = [
-    re.compile(r"\b" + re.escape(phrase) + r"\b") for phrase in EXIT_WORDS
 ]
 
 # When we last warned "you have a timer running" on exit, so saying
@@ -130,6 +129,19 @@ def thinking_beep():
         pass
 
 
+# A short, higher beep that means "go on, I am listening".
+def listening_beep():
+    try:
+        if sys.platform == "win32":
+            import winsound
+            winsound.Beep(1046, 80)
+            # Let the beep finish passing through the mic, so it gets
+            # thrown away and is not mistaken for your voice.
+            time.sleep(0.25)
+    except Exception:
+        pass
+
+
 # ------------------------------------------------------------
 #  Handle one thing the user said
 # ------------------------------------------------------------
@@ -142,9 +154,12 @@ def handle(heard_text):
     #    still counting down we confirm first - closing would kill it.
     #    Saying "exit" AGAIN within 20 seconds closes for real.
     global _exit_warned_at
-    lowered = heard_text.lower()
-    for pattern in EXIT_PATTERNS:
-        if pattern.search(lowered):
+    said = commands.clean_text(heard_text)
+    said = re.sub(r"^(?:(?:ok|okay|alright|i am|i'm) )+", "", said)
+    # Also try without a trailing "now" / "please" / "buddy".
+    shorter = re.sub(r" (?:now|please|buddy)$", "", said)
+    for phrase in EXIT_WORDS:
+        if commands.clean_text(phrase) in (said, shorter):
             import reminders
             running = reminders.active_count()
             just_warned = (_exit_warned_at is not None
@@ -248,7 +263,9 @@ def main():
     # ---- Step 2: make sure the offline brain is awake ----
     # We do this at startup rather than during a blackout, so that the
     # first offline question is not slow.
-    brain.make_sure_ollama_is_running()
+    # In the background, so a slow Ollama never freezes startup.
+    threading.Thread(target=brain.make_sure_ollama_is_running,
+                     daemon=True).start()
 
     # ---- Step 3: discover your apps in the background ----
     # Scanning the Start Menu takes a moment, so we do it now instead
@@ -304,7 +321,7 @@ def main():
                 continue
 
             # Case B: it was the wake word. Now listen properly.
-            speaker.say("Yes?")
+            listening_beep()
             heard = ears.listen_for_command()
 
             if not heard:

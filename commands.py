@@ -748,6 +748,41 @@ def cancel_pending():
 
 
 # ============================================================
+#  UNDERSTANDING THE SENTENCE
+# ============================================================
+#  Actions only happen when the WHOLE sentence is the command.
+#  "restart" restarts; "how do I restart my router" goes to the AI.
+# ============================================================
+
+def clean_text(text):
+    """Lowercase, drop punctuation and polite lead-ins."""
+    words = text.lower().replace("\u2019", "'")
+    words = re.sub(r"[,!?;]|\.(?=\s|$)", " ", words)
+    words = " ".join(words.split())
+    words = re.sub(r"^(?:(?:hey buddy|please|yo|okay|ok|can you|could you) )+",
+                   "", words)
+    return re.sub(r" please$", "", words)
+
+
+def said_exactly(words, pattern):
+    return re.fullmatch(pattern, words) is not None
+
+
+_MACHINE = r"(?: (?:the |my |this )?(?:computer|laptop|pc|system))"
+
+_YES = r"(?:yes|yeah|yep|sure|do it|go ahead|confirm)(?: (?:do it|go ahead|i am sure|i'm sure))?|i am sure|i'm sure"
+_NO = r"\b(?:no|nope|not|don't|cancel|never ?mind|stop|wait)\b"
+
+
+def forget_all_memories():
+    import brain
+    import memory_store
+    brain.forget_everything()
+    deleted = memory_store.forget_everything()
+    return "Done. I have forgotten our chat and " + str(deleted) + " saved facts."
+
+
+# ============================================================
 #  THE ROUTER  -  reads what you said and picks the right action
 # ============================================================
 #  It goes top to bottom and uses the FIRST match.
@@ -762,30 +797,27 @@ def try_command(text):
     """
     global pending_action
 
+    words = clean_text(text)
+
     # ---- FIRST: are we answering a yes/no from a dangerous command? ----
+    # Only a clear yes counts. Anything unclear does NOT run it.
     if pending_action is not None:
-        said_yes = ("yes" in text) or ("yeah" in text) or ("do it" in text) or ("sure" in text)
-        said_no = ("no" in text) or ("cancel" in text) or ("never mind" in text) or ("stop" in text)
-
-        if said_yes:
-            action = pending_action
-            pending_action = None
-            return True, action()
-
-        if said_no:
-            return True, cancel_pending()
-
-        # They said something else. Drop it and let the AI handle it.
+        action = pending_action
         pending_action = None
 
-    words = text.lower().strip()
+        if said_exactly(words, _YES):
+            return True, action()
+
+        if re.search(_NO, words):
+            return True, cancel_pending()
+
+        # They said something else. Drop it and carry on as normal.
 
     if not words:
         return False, ""
 
     # ---- Help ----
-    if "what can you do" in words or "help me" in words or words == "help" \
-            or "list commands" in words or "what are your commands" in words:
+    if said_exactly(words, r"help(?: me)?|what can you do|list commands|what are your commands"):
         return True, list_commands()
 
     # ---- Time and date ----
@@ -798,27 +830,30 @@ def try_command(text):
         return True, what_date()
 
     # ---- Battery ----
-    if "battery" in words:
+    if said_exactly(words, r"(?:(?:check|what is|what's|how is|how's) )?(?:my |the )?battery(?: level| percentage| status)?"
+                           r"|how much battery(?: do i have| is)?(?: left)?"):
         return True, check_battery()
 
     # ---- Weather ----
     # Note: we get REAL numbers. Free Gemini cannot browse the web,
     # so it would just make the weather up. See weather.py.
-    if "weather" in words or "how hot is it" in words or "temperature" in words:
+    if said_exactly(words, r"(?:(?:check|tell me|what is|what's|whats|how is|how's) )?(?:the )?(?:weather|temperature)"
+                           r"(?: like)?(?: today| now| right now| outside)?"
+                           r"|how hot is it(?: today| now| outside)?"):
         return True, do_weather()
 
     # ---- Volume ----
-    if "mute" in words or "unmute" in words or "quiet" in words or "shut up" in words:
+    if said_exactly(words, r"(?:un)?mute(?: (?:the )?(?:sound|volume|computer|laptop))?|(?:be )?quiet|shut up"):
         if press_media_key(KEY_VOLUME_MUTE):
             return True, "Toggling mute."
         return True, "I could not control the volume on this machine."
 
-    if "volume up" in words or "louder" in words or "increase volume" in words:
+    if said_exactly(words, r"(?:turn )?(?:the )?volume up|turn up the volume|(?:be )?louder|increase (?:the )?volume"):
         if press_media_key(KEY_VOLUME_UP):
             return True, "Volume up."
         return True, "I could not control the volume on this machine."
 
-    if "volume down" in words or "lower the volume" in words or "quieter" in words:
+    if said_exactly(words, r"(?:turn )?(?:the )?volume down|turn down the volume|(?:be )?quieter|(?:lower|reduce|decrease) (?:the )?volume"):
         if press_media_key(KEY_VOLUME_DOWN):
             return True, "Volume down."
         return True, "I could not control the volume on this machine."
@@ -847,12 +882,7 @@ def try_command(text):
         return True, ("I can press play, pause and skip, but I cannot see "
                       "the song title yet. That is on my list, boss.")
 
-    if (("pause the music" in words or "pause music" in words or words == "pause"
-            or "resume the music" in words or "resume music" in words
-            or "play the music" in words or "play music" in words or words == "resume"
-            or "stop the music" in words or "stop music" in words
-            or ("play" in words and "music" in words))
-            and "youtube" not in words):
+    if said_exactly(words, r"pause|resume|(?:pause|resume|stop|play)(?: the| my| some)? music"):
         if press_media_key(KEY_MEDIA_PLAY_PAUSE):
             return True, "Toggling play and pause."
         return True, "I could not press the media keys on this machine."
@@ -955,46 +985,42 @@ def try_command(text):
     # ---- Internet search ----
     if words.startswith("search google for") or words.startswith("search for") \
             or words.startswith("google "):
-        search_words = words
-        for prefix in ("search google for", "search for", "google"):
-            search_words = search_words.replace(prefix, "", 1)
+        search_words = re.sub(r"^(?:search google for|search for|google) ?", "", words)
         return True, search_web(search_words)
 
-    if "youtube" in words:
+    if "youtube" in words and words.startswith(("open ", "play ", "search ", "youtube")):
         video_words = words
         for prefix in ("play", "search", "open", "on", "youtube", "for"):
             video_words = video_words.replace(prefix, "", 1)
         return True, open_youtube(video_words)
 
-    # ---- Clear the conversation memory ----
-    # Checked BEFORE the "open" block, because "start over" must not
-    # be treated as "open an app called over".
-    if "forget everything" in words or "clear the conversation" in words \
-            or "start over" in words:
+    # ---- Clear memory ----
+    # "start over" only clears the current chat. Wiping the SAVED
+    # facts cannot be undone, so that one asks first.
+    if said_exactly(words, r"start over|clear the conversation"):
         import brain
-        import memory_store
         brain.forget_everything()
-        deleted = memory_store.forget_everything()
-        reply = "Okay, I have forgotten our conversation"
-        if deleted:
-            reply += " and " + str(deleted) + " stored facts"
-        return True, reply + "."
+        return True, "Okay, fresh start. I still remember your saved facts."
+
+    if said_exactly(words, r"forget everything"):
+        pending_action = forget_all_memories
+        return True, "That wipes everything I have saved. Are you sure? Say yes or no."
 
     # ---- DANGEROUS ones (ask first) ----
-    if "shut down" in words or "shutdown" in words or "power off" in words \
-            or "turn off the computer" in words or "turn off the laptop" in words:
+    if said_exactly(words, r"(?:shut ?down|power off)" + _MACHINE + r"?(?: now)?"
+                           r"|turn off" + _MACHINE + r"(?: now)?"):
         if config.CONFIRM_DANGEROUS:
             pending_action = dangerous_shutdown
             return True, "Are you sure you want to shut down? Say yes or no."
         return True, dangerous_shutdown()
 
-    if "restart" in words or "reboot" in words:
+    if said_exactly(words, r"(?:restart|reboot)" + _MACHINE + r"?(?: now)?"):
         if config.CONFIRM_DANGEROUS:
             pending_action = dangerous_restart
             return True, "Are you sure you want to restart? Say yes or no."
         return True, dangerous_restart()
 
-    if "go to sleep" in words or "sleep the computer" in words or "sleep mode" in words:
+    if said_exactly(words, r"go to sleep|sleep" + _MACHINE + r"|sleep mode|sleep"):
         if config.CONFIRM_DANGEROUS:
             pending_action = dangerous_sleep
             return True, "Are you sure you want the computer to sleep? Say yes or no."

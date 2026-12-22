@@ -182,7 +182,7 @@ python main.py
 
 …or just double-click `run_assistant.bat`.
 
-Say: **"hey buddy"**, wait for *"Yes?"*, then speak.
+Say: **"hey buddy"**, wait for the short beep, then speak.
 
 ---
 
@@ -212,7 +212,8 @@ forgiven) live in `wake_word_variants`.
 | "lock the computer" | Locks Windows (**keeps listening** — see lifecycle) |
 | "shut down" / "restart" / "sleep" | **Asks "are you sure?" first** |
 | "what can you do" | Reads out the full list |
-| "forget everything" / "start over" | Clears the conversation memory |
+| "start over" | Clears the current chat only |
+| "forget everything" | **Asks first**, then wipes the chat and saved facts |
 | "exit" / "quit" / "I am done with you" / "go offline" | Closes the assistant |
 
 ### Opening apps — no hardcoded list

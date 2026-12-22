@@ -28,6 +28,7 @@
 
 import subprocess
 import sys
+import threading
 import time
 
 import requests
@@ -109,7 +110,18 @@ def _get_gemini_client():
         raise Exception("No Gemini API key in config.ini")
 
     from google import genai
-    client = genai.Client(api_key=config.GEMINI_API_KEY)
+    from google.genai import types
+
+    # Give up after 8 seconds (the number is in milliseconds) and use
+    # Ollama. Google refuses a deadline under 10 seconds, so we tell
+    # THEM 10 while we ourselves stop waiting at 8.
+    client = genai.Client(
+        api_key=config.GEMINI_API_KEY,
+        http_options=types.HttpOptions(
+            timeout=8000,
+            headers={"X-Server-Timeout": "10"},
+        ),
+    )
     return client
 
 
@@ -172,6 +184,7 @@ def ask_gemini(user_text):
 # ============================================================
 
 ollama_checked = False
+_ollama_lock = threading.Lock()
 
 
 def _ollama_program_path():
@@ -188,6 +201,12 @@ def _ollama_program_path():
 
 
 def make_sure_ollama_is_running():
+    """Safe to call from two places at once: Ollama starts only once."""
+    with _ollama_lock:
+        _start_ollama_if_needed()
+
+
+def _start_ollama_if_needed():
     """
     Ollama is a small background server. If it is not running, our
     offline brain cannot answer. So we check, and start it quietly
@@ -252,6 +271,8 @@ def ask_ollama(user_text):
         "model": config.OLLAMA_MODEL,
         "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + history,
         "stream": False,     # False = wait and give us the whole answer
+        "options": {"num_predict": 160},   # keep answers short
+        "keep_alive": "5m",  # free the memory after 5 idle minutes
     }
 
     answer = requests.post(
