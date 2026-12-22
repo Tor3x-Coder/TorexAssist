@@ -673,6 +673,7 @@ def list_commands():
             "check battery, what is the time, what is the date, "
             "what is the weather, what am i looking at, read my clipboard, "
             "mute, volume up, volume down, "
+            "take a screenshot, close chrome, minimise everything, brief me, "
             "pause the music, next song, "
             "remind me to check the oven in fifteen minutes, "
             "remember that my car plate is abc one two three, "
@@ -783,6 +784,53 @@ def forget_all_memories():
 
 
 # ============================================================
+#  MORNING WELCOME
+# ============================================================
+
+def briefing():
+    """Time, battery, weather and any running timers."""
+    import reminders
+    parts = [what_time()]
+    for part in (check_battery, do_weather):
+        try:
+            parts.append(part())
+        except Exception:
+            pass
+    if reminders.active_count():
+        parts.append(reminders.status())
+    return " ".join(parts)
+
+
+# ============================================================
+#  PC CONTROL  (screenshots, windows)
+# ============================================================
+
+def try_pc_control(words):
+    """Returns the reply, or None if this is not one of these commands."""
+    import winkeys
+
+    if said_exactly(words, r"(?:take|grab|capture)(?: a| the)? screen ?shot|screen ?shot"
+                           r"|(?:take|capture) (?:my |the )?screen"):
+        return winkeys.take_screenshot()
+
+    if said_exactly(words, r"minimi[sz]e (?:everything|all(?: (?:the )?windows)?)|show (?:the |my )?desktop"):
+        return winkeys.minimise_all()
+
+    match = re.fullmatch(r"close (?:the |my )?(.+?)(?: app| window)?(?: for me)?", words)
+    if match:
+        name = match.group(1)
+        if name in ("this", "that"):
+            name = "this window"
+        if len(name.split()) <= 4:
+            return winkeys.close_app(name)
+
+    if said_exactly(words, r"good morning(?: buddy)?|brief me|(?:give me )?(?:my |the )?(?:morning )?briefing"):
+        return briefing()
+
+    return None
+
+
+# ============================================================
 #  THE ROUTER  -  reads what you said and picks the right action
 # ============================================================
 #  It goes top to bottom and uses the FIRST match.
@@ -815,6 +863,11 @@ def try_command(text):
 
     if not words:
         return False, ""
+
+    # ---- Screenshots, windows, morning welcome ----
+    reply = try_pc_control(words)
+    if reply is not None:
+        return True, reply
 
     # ---- Help ----
     if said_exactly(words, r"help(?: me)?|what can you do|list commands|what are your commands"):

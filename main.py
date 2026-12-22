@@ -40,6 +40,7 @@ import brain
 import commands
 import ears
 import internet
+import power_watch
 import speaker
 
 
@@ -80,6 +81,8 @@ EXIT_WORDS = [
     "you can go offline",
     "you can go now",
     "stop listening",
+    "close yourself",
+    "close buddy",
 ]
 
 # When we last warned "you have a timer running" on exit, so saying
@@ -293,7 +296,13 @@ def main():
     # Small pause so the Windows sound system is fully awake first.
     # Without this, the very first greeting is sometimes silent.
     time.sleep(1.0)
-    speaker.say(make_greeting())
+    greeting = make_greeting()
+    if 5 <= datetime.datetime.now().hour < 12:
+        greeting += " " + commands.briefing()
+    speaker.say(greeting)
+
+    # Speaks up if the light goes or the battery runs low.
+    power_watch.start(speaker.say)
 
     print("\nReady. Say '" + config.WAKE_WORD + "' to talk to me.")
     if config.FOLLOW_UP_WINDOW > 0:
