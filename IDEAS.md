@@ -18,7 +18,7 @@ Last updated: 22 December 2026. Nothing here gets built until Torex says so.
 
 ## Still to add (from our plan)
 Installer, settings window, easy updates, easier offline AI setup, nicer voice,
-hold-a-key to talk, news, file search, "summarise this page", do not disturb,
+hold-a-key to talk, news, "summarise this page", do not disturb,
 pop-up notifications, own shortcuts.
 
 ## Compared with other JARVIS apps
@@ -45,10 +45,16 @@ Based on what their own pages say (we have not tried them):
 | Coding tools, background agents | Yes | No |
 | Many languages | Yes | English only |
 
-## Suggestions to choose from
+## Chosen to add (not built yet)
 - [ ] "Light has gone": speak up when the charger stops getting power, or battery is low
-- [ ] Morning briefing: time, weather, battery, reminders
+- [ ] Morning welcome: time, weather, battery, reminders
 - [ ] Type to it when the mic struggles
-- [ ] "Take a screenshot"
-- [ ] "Close Chrome", "minimise everything"
 - [ ] "Type what I say" into any app
+- [ ] Close windows ("close Chrome")
+- [ ] Click for you
+- [ ] Type for you
+- [ ] Take a screenshot
+- [ ] Find a file ("can you find a Blood Strike file for me")
+
+## Left for later
+- Converting files
